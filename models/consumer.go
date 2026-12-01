@@ -1,6 +1,9 @@
 package models
 
-import "time"
+import (
+	"errors"
+	"time"
+)
 
 type ConsumerMeter struct {
 	ID           string       `gorm:"primaryKey;size:64" json:"id"`
@@ -13,7 +16,66 @@ type ConsumerMeter struct {
 	UpdatedAt    time.Time    `json:"updated_at"`
 }
 
+type CMErr struct {
+	ve  ValidationError
+	err error
+}
+
+func (v CMErr) Error() string {
+	return v.ve.Error()
+}
+
+func (v CMErr) Unwrap() []error {
+	return []error{v.ve, v.err}
+}
+
 func (c *ConsumerMeter) Validate() error {
-	// TODO: implement validation logic for ConsumerMeter
+	if c.ID == "" {
+		return PSErr{
+			ve: ValidationError{
+				Field:  "ID",
+				Reason: ErrInvalidConsumerID.Error(),
+			},
+			err: ErrInvalidConsumerID,
+		}
+	}
+	if c.Name == "" {
+		return PSErr{
+			ve: ValidationError{
+				Field:  "Name",
+				Reason: ErrEmptyConsumerName.Error(),
+			},
+			err: ErrEmptyConsumerName,
+		}
+	}
+	if c.Type != ConsumerResidential && c.Type != ConsumerCommercial && c.Type != ConsumerIndustrial {
+		return PSErr{
+			ve: ValidationError{
+				Field: "Type",
+				//Reason: "consumer Type must be one of ConsumerResidential, ConsumerCommercial, ConsumerIndustrial",
+				Reason: ErrInvalidConsumerType.Error(),
+			},
+			err: ErrInvalidConsumerType,
+		}
+	}
+	if c.ContractedMW <= 0 {
+		return PSErr{
+			ve: ValidationError{
+				Field:  "ContractedMW",
+				Reason: ErrInvalidContractedMW.Error(),
+			},
+			err: ErrInvalidContractedMW,
+		}
+	}
+	if c.CurrentLoad < 0 || c.CurrentLoad > c.ContractedMW {
+		return PSErr{
+			ve: ValidationError{
+				Field:  "CurrentLoad",
+				Reason: "consumer CurrentLoad cannot be null",
+			},
+			err: errors.New("CurrentLoad must be in range 0 to Contracted MW"),
+		}
+	}
+
 	return nil
 }
