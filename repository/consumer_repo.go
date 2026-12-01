@@ -2,6 +2,7 @@ package repository
 
 import (
 	"GoPower/models"
+	"errors"
 
 	"gorm.io/gorm"
 )
@@ -27,7 +28,7 @@ func (r *GormConsumerRepository) Create(consumer *models.ConsumerMeter) error {
 		return err
 	}
 	var c models.ConsumerMeter
-	if result := r.db.Find(&c, consumer.ID); result.RowsAffected > 0 {
+	if result := r.db.First(&c, "id = ?", consumer.ID); result.RowsAffected > 0 {
 		return models.ErrDuplicateConsumerID
 	}
 
@@ -39,7 +40,7 @@ func (r *GormConsumerRepository) GetByID(id string) (*models.ConsumerMeter, erro
 		return nil, models.ErrInvalidConsumerID
 	}
 	var c models.ConsumerMeter
-	result := r.db.Find(&c, id)
+	result := r.db.First(&c, "id = ?", id)
 	if result.RowsAffected < 1 {
 		return nil, models.ErrConsumerNotFound
 	}
@@ -58,15 +59,19 @@ func (r *GormConsumerRepository) Update(consumer *models.ConsumerMeter) error {
 	if err := consumer.Validate(); err != nil {
 		return err
 	}
-	if r.db.Save(&consumer).RowsAffected == 0 {
-		return models.ErrConsumerNotFound
+	var existing models.ConsumerMeter
+	if err := r.db.Where("id = ?", consumer.ID).First(&existing).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return models.ErrConsumerNotFound
+		}
+		return err
 	}
-	return nil
+	return r.db.Save(consumer).Error
 }
 
 func (r *GormConsumerRepository) Delete(id string) error {
-	if r.db.Delete(&models.ConsumerMeter{}, id).RowsAffected < 1 {
-		return models.ErrStationNotFound
+	if r.db.Where("id = ?", id).Delete(&models.ConsumerMeter{}).RowsAffected < 1 {
+		return models.ErrConsumerNotFound
 	}
 	return nil
 }

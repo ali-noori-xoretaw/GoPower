@@ -69,24 +69,6 @@ func (s *PowerStation) Validate() error {
 			err: ErrInvalidCapacity,
 		}
 	}
-	if s.CapacityMW <= 0 {
-		return PSErr{
-			ve: ValidationError{
-				Field:  "CapacityMW",
-				Reason: ErrInvalidCapacity.Error(),
-			},
-			err: ErrInvalidCapacity,
-		}
-	}
-	if s.CapacityMW <= 0 {
-		return PSErr{
-			ve: ValidationError{
-				Field:  "CapacityMW",
-				Reason: ErrInvalidCapacity.Error(),
-			},
-			err: ErrInvalidCapacity,
-		}
-	}
 	if s.Type == StationBattery {
 		if s.MaxStorage <= 0 {
 			return PSErr{

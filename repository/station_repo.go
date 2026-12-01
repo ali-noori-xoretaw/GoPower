@@ -2,6 +2,7 @@ package repository
 
 import (
 	"GoPower/models"
+	"errors"
 
 	"gorm.io/gorm"
 )
@@ -28,7 +29,7 @@ func (r *GormStationRepository) Create(station *models.PowerStation) error {
 		return err
 	}
 	var s models.PowerStation
-	if result := r.db.Find(&s, station.ID); result.RowsAffected > 0 {
+	if result := r.db.First(&s, "id = ?", station.ID); result.RowsAffected > 0 {
 		return models.ErrDuplicateStationID
 	}
 
@@ -40,7 +41,7 @@ func (r *GormStationRepository) GetByID(id string) (*models.PowerStation, error)
 		return nil, models.ErrInvalidStationID
 	}
 	var s models.PowerStation
-	result := r.db.Find(&s, id)
+	result := r.db.First(&s, "id = ?", id)
 	if result.RowsAffected < 1 {
 		return nil, models.ErrStationNotFound
 	}
@@ -59,14 +60,18 @@ func (r *GormStationRepository) Update(station *models.PowerStation) error {
 	if err := station.Validate(); err != nil {
 		return err
 	}
-	if r.db.Save(&station).RowsAffected == 0 {
-		return models.ErrStationNotFound
+	var existing models.PowerStation
+	if err := r.db.Where("id = ?", station.ID).First(&existing).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return models.ErrStationNotFound
+		}
+		return err
 	}
-	return nil
+	return r.db.Save(station).Error
 }
 
 func (r *GormStationRepository) Delete(id string) error {
-	if r.db.Delete(&models.PowerStation{}, id).RowsAffected < 1 {
+	if r.db.Where("id = ?", id).Delete(&models.PowerStation{}).RowsAffected < 1 {
 		return models.ErrStationNotFound
 	}
 	return nil
