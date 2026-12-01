@@ -32,7 +32,7 @@ func (r *GormStationRepository) Create(station *models.PowerStation) error {
 		return models.ErrDuplicateStationID
 	}
 
-	return r.db.Create(&station).Error
+	return r.db.Create(station).Error
 }
 
 func (r *GormStationRepository) GetByID(id string) (*models.PowerStation, error) {
