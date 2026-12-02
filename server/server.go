@@ -32,7 +32,6 @@ func SetupRouter(srv *service.GridService, stRepo repository.StationRepository, 
 		v1.POST("/generation", handlers.RecordGeneration(srv))
 		v1.POST("/dispatch", handlers.DispatchEnergy(srv))
 		v1.GET("/summary", handlers.GetGridSummary(srv))
-
 	}
 
 	return r
