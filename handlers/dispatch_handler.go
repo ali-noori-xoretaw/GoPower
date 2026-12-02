@@ -1,7 +1,10 @@
 package handlers
 
 import (
+	"GoPower/models"
 	"GoPower/service"
+	"errors"
+	"net/http"
 
 	"github.com/gin-gonic/gin"
 )
@@ -18,11 +21,64 @@ type DispatchRequest struct {
 }
 
 func RecordGeneration(srv *service.GridService) gin.HandlerFunc {
-	// TODO: bind JSON, record generation via service (404 on not found, 400 on error), return 200
-	return func(c *gin.Context) {}
+	return func(c *gin.Context) {
+		var rgr RecordGenerationRequest
+		if c.ShouldBind(&rgr) != nil {
+			c.JSON(http.StatusBadRequest, gin.H{
+				"error": "invalid data provided",
+			})
+			return
+		}
+		err := srv.RecordGeneration(rgr.StationID, rgr.OutputMW)
+		if err == nil {
+			c.JSON(http.StatusOK, gin.H{
+				"message": "generation recorded",
+			})
+			return
+		}
+		if errors.Is(err, models.ErrStationNotFound) {
+			c.JSON(http.StatusNotFound, gin.H{
+				"error": "station not found",
+			})
+			return
+		}
+		c.JSON(http.StatusBadRequest, gin.H{
+			"error": "invalid OutputMW provided",
+		})
+	}
 }
 
 func DispatchEnergy(srv *service.GridService) gin.HandlerFunc {
-	// TODO: bind JSON, dispatch energy via service (404 on not found, 422 on business rule error, 400 on error), return 201
-	return func(c *gin.Context) {}
+	return func(c *gin.Context) {
+		var dReq DispatchRequest
+		if c.ShouldBind(&dReq) != nil {
+			c.JSON(http.StatusBadRequest, gin.H{
+				"error": "invalid data provided",
+			})
+			return
+		}
+		dr, err := srv.DispatchEnergy(dReq.StationID, dReq.ConsumerID, dReq.AmountMW)
+		if err == nil {
+			c.JSON(http.StatusOK, gin.H{
+				"message": "dispatch successful",
+				"record":  dr,
+			})
+			return
+		}
+		if errors.Is(err, models.ErrStationNotFound) {
+			c.JSON(http.StatusNotFound, gin.H{
+				"error": "station not found",
+			})
+			return
+		}
+		if errors.Is(err, models.ErrConsumerNotFound) {
+			c.JSON(http.StatusNotFound, gin.H{
+				"error": "consumer not found",
+			})
+			return
+		}
+		c.JSON(http.StatusUnprocessableEntity, gin.H{
+			"error": "invalid OutputMW provided",
+		})
+	}
 }
