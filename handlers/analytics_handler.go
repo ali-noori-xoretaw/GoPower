@@ -11,8 +11,8 @@ func GetGridSummary(srv *service.GridService) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		summary, err := srv.GetGridSummary()
 		if err != nil {
-			c.JSON(500, gin.H{
-				"message": "an error occuerd",
+			c.JSON(http.StatusInternalServerError, gin.H{
+				"message": "an error occurred",
 				"error":   err.Error(),
 			})
 			return

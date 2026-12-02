@@ -60,8 +60,8 @@ func ListConsumers(repo repository.ConsumerRepository) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		list, err := repo.ListAll()
 		if err != nil {
-			c.JSON(500, gin.H{
-				"message": "an error occuerd",
+			c.JSON(http.StatusInternalServerError, gin.H{
+				"message": "an error occurred",
 				"error":   err.Error(),
 			})
 			return

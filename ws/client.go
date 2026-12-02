@@ -1,7 +1,14 @@
 package ws
 
 import (
+	"time"
+
 	"github.com/gorilla/websocket"
+)
+
+const (
+	PongWait   = 60 * time.Second
+	PingPeriod = (PongWait * 9) / 10
 )
 
 type Client struct {
@@ -21,9 +28,44 @@ func NewClient(hub *WebSocketHub, conn *websocket.Conn, id string) *Client {
 }
 
 func (c *Client) ReadPump() {
-	// TODO: pump messages from client and unregister upon disconnection
+	defer func() {
+		c.Hub.UnregisterClient(c)
+		c.Conn.Close()
+	}()
+
+	c.Conn.SetReadDeadline(time.Now().Add(PongWait))
+	c.Conn.SetPongHandler(func(string) error {
+		return c.Conn.SetReadDeadline(time.Now().Add(PongWait))
+	})
+
+	for {
+		_, _, err := c.Conn.ReadMessage()
+		if err != nil {
+			return
+		}
+
+	}
 }
 
 func (c *Client) WritePump() {
-	// TODO: pump messages from Send channel to WebSocket connection
+	ticker := time.NewTicker(PongWait)
+	defer ticker.Stop()
+	defer c.Conn.Close()
+	for {
+		select {
+		case msg, ok := <-c.Send:
+			if !ok {
+				c.Conn.WriteMessage(websocket.CloseMessage, nil)
+				return
+			}
+			if err := c.Conn.WriteMessage(websocket.TextMessage, msg); err != nil {
+				return
+			}
+
+		case <-ticker.C:
+			if err := c.Conn.WriteMessage(websocket.PingMessage, nil); err != nil {
+				return
+			}
+		}
+	}
 }

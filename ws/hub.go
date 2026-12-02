@@ -2,14 +2,16 @@ package ws
 
 import (
 	"GoPower/models"
+	"encoding/json"
 	"sync"
+	"time"
 )
 
 type WebSocketHub struct {
 	clients    map[*Client]bool
 	broadcast  chan []byte
-	register   chan *Client
-	unregister chan *Client
+	Register   chan *Client
+	Unregister chan *Client
 	mu         sync.RWMutex
 	quit       chan struct{}
 	wg         sync.WaitGroup
@@ -20,44 +22,122 @@ func NewWebSocketHub() *WebSocketHub {
 	return &WebSocketHub{
 		clients:    make(map[*Client]bool),
 		broadcast:  make(chan []byte, 256),
-		register:   make(chan *Client),
-		unregister: make(chan *Client),
+		Register:   make(chan *Client),
+		Unregister: make(chan *Client),
 		quit:       make(chan struct{}),
+		isRunning:  false,
 	}
 }
 
 func (h *WebSocketHub) Run() {
-	// TODO: hub event loop with select on register, unregister, broadcast, and quit
+	h.mu.Lock()
+	h.isRunning = true
+	h.mu.Unlock()
+	h.wg.Add(1)
+	go func() {
+		for {
+			select {
+			case client := <-h.Register:
+				h.RegisterClient(client)
+
+			case client := <-h.Unregister:
+				h.UnregisterClient(client)
+
+			case msg := <-h.broadcast:
+				h.mu.RLock()
+				var toRemove []*Client
+				for client := range h.clients {
+					select {
+					case client.Send <- msg:
+					default:
+						toRemove = append(toRemove, client)
+					}
+				}
+				h.mu.RUnlock()
+				for _, client := range toRemove {
+					h.UnregisterClient(client)
+				}
+
+			case <-h.quit:
+				h.wg.Done()
+				return
+
+			}
+		}
+	}()
 }
 
 func (h *WebSocketHub) RegisterClient(client *Client) {
-	// TODO: register client
+	h.mu.Lock()
+	h.clients[client] = true
+	h.mu.Unlock()
 }
 
 func (h *WebSocketHub) UnregisterClient(client *Client) {
-	// TODO: unregister client
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if _, ok := h.clients[client]; !ok {
+		return
+	}
+	delete(h.clients, client)
+	close(client.Send)
 }
 
 func (h *WebSocketHub) Stop() {
 	// TODO: graceful stop, close all client connections and channels
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.isRunning = false
+	for c := range h.clients {
+		close(c.Send)
+		c.Conn.Close()
+		delete(h.clients, c)
+	}
+	h.quit <- struct{}{}
+	h.wg.Wait()
 }
 
 func (h *WebSocketHub) Broadcast(message []byte) error {
-	// TODO: send message bytes to broadcast channel
+	h.mu.RLock()
+	if !h.isRunning {
+		return models.ErrHubStopped
+	}
+	h.mu.RUnlock()
+	h.broadcast <- message
 	return nil
 }
 
 func (h *WebSocketHub) BroadcastTelemetry(summary *models.GridSummary) error {
-	// TODO: serialize summary into TelemetryMessage and broadcast
-	return nil
+	telemtry := models.TelemetryMessage{
+		Type:      "TELEMETRY",
+		Summary:   summary,
+		Timestamp: time.Now(),
+	}
+	msg, err := json.Marshal(telemtry)
+	if err != nil {
+		return err
+	}
+
+	return h.Broadcast(msg)
 }
 
 func (h *WebSocketHub) BroadcastAlert(severity, message string) error {
-	// TODO: broadcast alert with GridAlert format
-	return nil
+	alert := models.GridAlert{
+		Type:      "ALERT",
+		Severity:  severity,
+		Message:   message,
+		Timestamp: time.Now(),
+	}
+	msg, err := json.Marshal(alert)
+	if err != nil {
+		return err
+	}
+
+	return h.Broadcast(msg)
 }
 
 func (h *WebSocketHub) ClientCount() int {
-	// TODO: return connected clients count in a thread-safe manner
-	return 0
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return len(h.clients)
 }

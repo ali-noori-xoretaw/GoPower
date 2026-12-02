@@ -47,6 +47,7 @@ var (
 	ErrInvalidAmount        = errors.New("amount must be greater than zero")
 	ErrConsumerDisconnected = errors.New("consumer is disconnected from grid")
 	ErrStationInactive      = errors.New("station is currently inactive")
+	ErrHubStopped           = errors.New("websocket hub is stopped")
 )
 
 type ValidationError struct {
