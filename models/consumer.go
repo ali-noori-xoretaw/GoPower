@@ -31,7 +31,7 @@ func (v CMErr) Unwrap() []error {
 
 func (c *ConsumerMeter) Validate() error {
 	if c.ID == "" {
-		return PSErr{
+		return CMErr{
 			ve: ValidationError{
 				Field:  "ID",
 				Reason: ErrInvalidConsumerID.Error(),
@@ -40,7 +40,7 @@ func (c *ConsumerMeter) Validate() error {
 		}
 	}
 	if c.Name == "" {
-		return PSErr{
+		return CMErr{
 			ve: ValidationError{
 				Field:  "Name",
 				Reason: ErrEmptyConsumerName.Error(),
@@ -49,7 +49,7 @@ func (c *ConsumerMeter) Validate() error {
 		}
 	}
 	if c.Type != ConsumerResidential && c.Type != ConsumerCommercial && c.Type != ConsumerIndustrial {
-		return PSErr{
+		return CMErr{
 			ve: ValidationError{
 				Field: "Type",
 				//Reason: "consumer Type must be one of ConsumerResidential, ConsumerCommercial, ConsumerIndustrial",
@@ -59,7 +59,7 @@ func (c *ConsumerMeter) Validate() error {
 		}
 	}
 	if c.ContractedMW <= 0 {
-		return PSErr{
+		return CMErr{
 			ve: ValidationError{
 				Field:  "ContractedMW",
 				Reason: ErrInvalidContractedMW.Error(),
@@ -68,7 +68,7 @@ func (c *ConsumerMeter) Validate() error {
 		}
 	}
 	if c.CurrentLoad < 0 || c.CurrentLoad > c.ContractedMW {
-		return PSErr{
+		return CMErr{
 			ve: ValidationError{
 				Field:  "CurrentLoad",
 				Reason: "consumer CurrentLoad cannot be null",

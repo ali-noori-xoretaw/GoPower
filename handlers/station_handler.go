@@ -19,9 +19,17 @@ func CreateStation(repo repository.StationRepository) gin.HandlerFunc {
 			})
 			return
 		}
-		if errors.Is(repo.Create(&station), models.ErrDuplicateStationID) {
+		err := repo.Create(&station)
+		if errors.Is(err, models.ErrDuplicateStationID) {
 			c.JSON(http.StatusConflict, gin.H{
 				"error": "duplicate station id",
+			})
+			return
+		}
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{
+				"error":   "Invalid data provided",
+				"details": err.Error(),
 			})
 			return
 		}
@@ -50,7 +58,14 @@ func GetStationByID(repo repository.StationRepository) gin.HandlerFunc {
 
 func ListStations(repo repository.StationRepository) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		list, _ := repo.ListAll()
+		list, err := repo.ListAll()
+		if err != nil {
+			c.JSON(500, gin.H{
+				"message": "an error occuerd",
+				"error":   err.Error(),
+			})
+			return
+		}
 		var stationType models.StationType = models.StationType(c.DefaultQuery("type", ""))
 		if stationType == "" {
 			c.JSON(http.StatusOK, gin.H{

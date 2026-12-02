@@ -19,9 +19,17 @@ func CreateConsumer(repo repository.ConsumerRepository) gin.HandlerFunc {
 			})
 			return
 		}
-		if errors.Is(repo.Create(&consumer), models.ErrDuplicateConsumerID) {
+		err := repo.Create(&consumer)
+		if errors.Is(err, models.ErrDuplicateConsumerID) {
 			c.JSON(http.StatusConflict, gin.H{
 				"error": "duplicate consumer id",
+			})
+			return
+		}
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{
+				"error":   "Invalid data provided",
+				"details": err.Error(),
 			})
 			return
 		}
@@ -50,9 +58,16 @@ func GetConsumerByID(repo repository.ConsumerRepository) gin.HandlerFunc {
 
 func ListConsumers(repo repository.ConsumerRepository) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		list, _ := repo.ListAll()
+		list, err := repo.ListAll()
+		if err != nil {
+			c.JSON(500, gin.H{
+				"message": "an error occuerd",
+				"error":   err.Error(),
+			})
+			return
+		}
 		c.JSON(http.StatusOK, gin.H{
-			"stations": list,
+			"consumers": list,
 		})
 	}
 }

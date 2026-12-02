@@ -12,15 +12,14 @@ import (
 func SetupRouter(srv *service.GridService, stRepo repository.StationRepository, csRepo repository.ConsumerRepository) *gin.Engine {
 	r := gin.Default()
 
+	r.GET("/health", func(ctx *gin.Context) {
+		ctx.JSON(http.StatusOK, gin.H{
+			"status": "OK",
+		})
+	})
 	api := r.Group("/api")
 	v1 := api.Group("/v1")
 	{
-		v1.GET("/health", func(ctx *gin.Context) {
-			ctx.JSON(http.StatusOK, gin.H{
-				"status": "OK",
-			})
-		})
-
 		v1.POST("/stations", handlers.CreateStation(stRepo))
 		v1.GET("/stations", handlers.ListStations(stRepo))
 		v1.GET("/stations/:id", handlers.GetStationByID(stRepo))
@@ -31,7 +30,8 @@ func SetupRouter(srv *service.GridService, stRepo repository.StationRepository, 
 
 		v1.POST("/generation", handlers.RecordGeneration(srv))
 		v1.POST("/dispatch", handlers.DispatchEnergy(srv))
-		v1.GET("/summary", handlers.GetGridSummary(srv))
+		grid := v1.Group("/grid")
+		grid.GET("/summary", handlers.GetGridSummary(srv))
 	}
 
 	return r

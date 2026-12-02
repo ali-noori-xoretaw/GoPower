@@ -59,7 +59,7 @@ func DispatchEnergy(srv *service.GridService) gin.HandlerFunc {
 		}
 		dr, err := srv.DispatchEnergy(dReq.StationID, dReq.ConsumerID, dReq.AmountMW)
 		if err == nil {
-			c.JSON(http.StatusOK, gin.H{
+			c.JSON(http.StatusCreated, gin.H{
 				"message": "dispatch successful",
 				"record":  dr,
 			})
@@ -74,6 +74,12 @@ func DispatchEnergy(srv *service.GridService) gin.HandlerFunc {
 		if errors.Is(err, models.ErrConsumerNotFound) {
 			c.JSON(http.StatusNotFound, gin.H{
 				"error": "consumer not found",
+			})
+			return
+		}
+		if errors.Is(err, models.ErrInvalidAmount) {
+			c.JSON(http.StatusBadRequest, gin.H{
+				"error": "invalid amount provided",
 			})
 			return
 		}
